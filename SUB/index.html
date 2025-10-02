@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <meta name="description" content="Track and manage your subscriptions">
+  <link rel="manifest" href="manifest.json">
+  <title>Subscription Tracker</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Lucide React icons as inline SVG components
+    const Upload = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="17 8 12 3 7 8"></polyline>
+        <line x1="12" y1="3" x2="12" y2="15"></line>
+      </svg>
+    );
+
+    const FileText = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <line x1="16" y1="13" x2="8" y2="13"></line>
+        <line x1="16" y1="17" x2="8" y2="17"></line>
+        <polyline points="10 9 9 9 8 9"></polyline>
+      </svg>
+    );
+
+    const DollarSign = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <line x1="12" y1="1" x2="12" y2="23"></line>
+        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+      </svg>
+    );
+
+    const Calendar = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+    );
+
+    const Trash2 = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <polyline points="3 6 5 6 21 6"></polyline>
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        <line x1="10" y1="11" x2="10" y2="17"></line>
+        <line x1="14" y1="11" x2="14" y2="17"></line>
+      </svg>
+    );
+
+    const ExternalLink = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <line x1="10" y1="14" x2="21" y2="3"></line>
+      </svg>
+    );
+
+    const Plus = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    );
+
+    const List = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <line x1="8" y1="6" x2="21" y2="6"></line>
+        <line x1="8" y1="12" x2="21" y2="12"></line>
+        <line x1="8" y1="18" x2="21" y2="18"></line>
+        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+      </svg>
+    );
+
+    const ArrowLeft = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+      </svg>
+    );
+
+    const Edit2 = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
+      </svg>
+    );
+
+    const Save = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+        <polyline points="7 3 7 8 15 8"></polyline>
+      </svg>
+    );
+
+    const X = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    );
+
+    const ChevronDown = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    );
+
+    const ChevronUp = ({ size = 24, className = "" }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        <polyline points="18 15 12 9 6 15"></polyline>
+      </svg>
+    );
+
+    const SubscriptionTracker = () => {
+      const [subscriptions, setSubscriptions] = useState([]);
+      const [view, setView] = useState('home');
+      const [inputMethod, setInputMethod] = useState('email');
+      const [emailText, setEmailText] = useState('');
+      const [isProcessing, setIsProcessing] = useState(false);
+      const [sortBy, setSortBy] = useState('date');
+      const [editingId, setEditingId] = useState(null);
+      const [editForm, setEditForm] = useState({});
+      const [expandedIds, setExpandedIds] = useState([]);
+      const [previewSub, setPreviewSub] = useState(null);
+      const [deferredPrompt, setDeferredPrompt] = useState(null);
+      const [showInstallButton, setShowInstallButton] = useState(false);
+
+      useEffect(() => {
+        const handler = (e) => {
+          e.preventDefault();
+          setDeferredPrompt(e);
+          setShowInstallButton(true);
+        };
+        
+        window.addEventListener('beforeinstallprompt', handler);
+        
+        return () => window.removeEventListener('beforeinstallprompt', handler);
+      }, []);
+
+      const handleInstallClick = async () => {
+        if (!deferredPrompt) return;
+        
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        
+        if (outcome === 'accepted') {
+          setShowInstallButton(false);
+        }
+        
+        setDeferredPrompt(null);
+      };
+
+      useEffect(() => {
+        const saved = localStorage.getItem('subscriptions');
+        if (saved) {
+          setSubscriptions(JSON.parse(saved));
+        }
+      }, []);
+
+      useEffect(() => {
+        localStorage.setItem('subscriptions', JSON.stringify(subscriptions));
+      }, [subscriptions]);
+
+      const extractFromEmail = async () => {
+        if (!emailText.trim()) return;
+        
+        setIsProcessing(true);
+        
+        try {
+          const response = await fetch("/.netlify/functions/extract-subscription", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              emailText: emailText
+            })
+          });
+
+          const data = await response.json();
+          let responseText = data.content[0].text.trim();
+          
+          responseText = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+          
+          const extractedData = JSON.parse(responseText);
+          
+          if (extractedData && extractedData.name) {
+            const newSubscription = {
+              id: Date.now(),
+              ...extractedData,
+              dateAdded: new Date().toISOString()
+            };
+            
+            setPreviewSub(newSubscription);
+            setEmailText('');
+          }
+        } catch (error) {
+          console.error('Error extracting subscription:', error);
+          alert('Failed to extract subscription information. Please check the email text and try again.');
+        } finally {
+          setIsProcessing(false);
+        }
+      };
+
+      const handleFileUpload = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        setIsProcessing(true);
+
+        try {
+          let text;
+          
+          if (file.type === 'application/pdf') {
+            const base64Data = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const base64 = reader.result.split(",")[1];
+                resolve(base64);
+              };
+              reader.onerror = () => reject(new Error("Failed to read file"));
+              reader.readAsDataURL(file);
+            });
+
+            const response = await fetch("/.netlify/functions/extract-subscription", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                fileData: {
+                  messages: [
+                    {
+                      role: "user",
+                      content: [
+                        {
+                          type: "document",
+                          source: {
+                            type: "base64",
+                            media_type: "application/pdf",
+                            data: base64Data,
+                          },
+                        },
+                        {
+                          type: "text",
+                          text: `Analyze this bank statement PDF and identify ALL recurring subscription payments. Return ONLY a valid JSON array with no other text or markdown formatting.
+
+Return this exact structure as an array:
+[
+  {
+    "name": "merchant/service name",
+    "amount": "dollar amount as number only",
+    "currency": "the actual currency code from the PDF (USD, AUD, EUR, etc.)",
+    "nextDueDate": "estimate based on pattern, YYYY-MM-DD or null",
+    "frequency": "monthly, yearly, weekly based on pattern",
+    "category": "best guess: streaming, software, etc",
+    "unsubscribeLink": null,
+    "cardLast4": "last 4 digits if visible or null"
+  }
+]
+
+Look for recurring charges with the same merchant name and similar amounts. If no subscriptions found, return an empty array []. DO NOT include any text outside the JSON array.`
+                        }
+                      ]
+                    }
+                  ]
+                }
+              })
+            });
+
+            const data = await response.json();
+            let responseText = data.content[0].text.trim();
+            
+            responseText = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+            
+            const extractedSubs = JSON.parse(responseText);
+            
+            if (Array.isArray(extractedSubs) && extractedSubs.length > 0) {
+              const newSubs = extractedSubs.map(sub => ({
+                ...sub,
+                id: Date.now() + Math.random(),
+                dateAdded: new Date().toISOString()
+              }));
+              
+              if (newSubs.length === 1) {
+                setPreviewSub(newSubs[0]);
+              } else {
+                setSubscriptions([...subscriptions, ...newSubs]);
+                setView('home');
+              }
+            } else {
+              alert('No recurring subscriptions found in the bank statement.');
+            }
+          } else {
+            text = await file.text();
+            
+            const response = await fetch("/.netlify/functions/extract-subscription", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                fileData: {
+                  messages: [
+                    {
+                      role: "user",
+                      content: `Analyze this bank statement and identify ALL recurring subscription payments. Return ONLY a valid JSON array with no other text or markdown formatting.
+
+Bank statement data:
+${text}
+
+Return this exact structure as an array:
+[
+  {
+    "name": "merchant/service name",
+    "amount": "dollar amount as number only",
+    "currency": "the actual currency code from the statement (USD, AUD, EUR, etc.)",
+    "nextDueDate": "estimate based on pattern, YYYY-MM-DD or null",
+    "frequency": "monthly, yearly, weekly based on pattern",
+    "category": "best guess: streaming, software, etc",
+    "unsubscribeLink": null,
+    "cardLast4": "last 4 digits if visible or null"
+  }
+]
+
+Look for recurring charges with the same merchant name and similar amounts. If no subscriptions found, return an empty array []. DO NOT include any text outside the JSON array.`
+                    }
+                  ]
+                }
+              })
+            });
+
+            const data = await response.json();
+            let responseText = data.content[0].text.trim();
+            
+            responseText = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+            
+            const extractedSubs = JSON.parse(responseText);
+            
+            if (Array.isArray(extractedSubs) && extractedSubs.length > 0) {
+              const newSubs = extractedSubs.map(sub => ({
+                ...sub,
+                id: Date.now() + Math.random(),
+                dateAdded: new Date().toISOString()
+              }));
+              
+              if (newSubs.length === 1) {
+                setPreviewSub(newSubs[0]);
+              } else {
+                setSubscriptions([...subscriptions, ...newSubs]);
+                setView('home');
+              }
+            } else {
+              alert('No recurring subscriptions found in the bank statement.');
+            }
+          }
+        } catch (error) {
+          console.error('Error processing bank statement:', error);
+          alert('Failed to process bank statement. Please ensure it is a valid file.');
+        } finally {
+          setIsProcessing(false);
+        }
+      };
+
+      const deleteSubscription = (id) => {
+        setSubscriptions(subscriptions.filter(sub => sub.id !== id));
+      };
+
+      const startEditing = (sub) => {
+        setEditingId(sub.id);
+        setEditForm({...sub});
+      };
+
+      const cancelEditing = () => {
+        setEditingId(null);
+        setEditForm({});
+      };
+
+      const saveEdit = () => {
+        setSubscriptions(subscriptions.map(sub => 
+          sub.id === editingId ? editForm : sub
+        ));
+        setEditingId(null);
+        setEditForm({});
+      };
+
+      const updateEditForm = (field, value) => {
+        setEditForm({...editForm, [field]: value});
+      };
+
+      const updatePreviewForm = (field, value) => {
+        setPreviewSub({...previewSub, [field]: value});
+      };
+
+      const savePreview = () => {
+        setSubscriptions([...subscriptions, previewSub]);
+        setPreviewSub(null);
+        setView('home');
+      };
+
+      const cancelPreview = () => {
+        setPreviewSub(null);
+      };
+
+      const toggleExpand = (id) => {
+        setExpandedIds(prev => 
+          prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+        );
+      };
+
+      const expandAll = () => {
+        setExpandedIds(subscriptions.map(sub => sub.id));
+      };
+
+      const collapseAll = () => {
+        setExpandedIds([]);
+      };
+
+      const sortedSubscriptions = [...subscriptions].sort((a, b) => {
+        if (sortBy === 'amount') return (parseFloat(b.amount) || 0) - (parseFloat(a.amount) || 0);
+        if (sortBy === 'name') return (a.name || '').localeCompare(b.name || '');
+        if (sortBy === 'date') return new Date(b.nextDueDate || 0) - new Date(a.nextDueDate || 0);
+        return 0;
+      });
+
+      const totals = React.useMemo(() => {
+        let monthly = 0;
+        subscriptions.forEach(sub => {
+          const amount = parseFloat(sub.amount) || 0;
+          if (sub.frequency === 'monthly') monthly += amount;
+          else if (sub.frequency === 'yearly') monthly += amount / 12;
+          else if (sub.frequency === 'weekly') monthly += amount * 4.33;
+        });
+        return { monthly, yearly: monthly * 12 };
+      }, [subscriptions]);
+
+      if (view === 'home') {
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6 flex items-center justify-center">
+            <div className="max-w-2xl w-full">
+              {showInstallButton && (
+                <div className="mb-6 bg-indigo-600 text-white p-4 rounded-xl shadow-lg flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold">Install as Desktop App</p>
+                    <p className="text-sm text-indigo-100">Get quick access from your desktop!</p>
+                  </div>
+                  <button
+                    onClick={handleInstallClick}
+                    className="bg-white text-indigo-600 px-4 py-2 rounded-lg font-semibold hover:bg-indigo-50 transition-colors"
+                  >
+                    Install
+                  </button>
+                </div>
+              )}
+              
+              <h1 className="text-5xl font-bold text-gray-800 mb-8 text-center">Subscription Tracker</h1>
+
+              <div className="bg-white rounded-2xl shadow-xl p-8 space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6">
+                    <div className="flex items-center gap-3 mb-2">
+                      <DollarSign className="text-green-600" size={28} />
+                      <h3 className="text-lg font-semibold text-gray-700">Monthly Total</h3>
+                    </div>
+                    <p className="text-4xl font-bold text-gray-800">${totals.monthly.toFixed(2)}</p>
+                  </div>
+
+                  <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6">
+                    <div className="flex items-center gap-3 mb-2">
+                      <Calendar className="text-blue-600" size={28} />
+                      <h3 className="text-lg font-semibold text-gray-700">Yearly Total</h3>
+                    </div>
+                    <p className="text-4xl font-bold text-gray-800">${totals.yearly.toFixed(2)}</p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setView('list')}
+                  className="w-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white py-4 rounded-xl font-bold text-xl hover:from-indigo-600 hover:to-purple-700 transition-all shadow-lg hover:shadow-xl flex items-center justify-center gap-3"
+                >
+                  <List size={28} />
+                  SUBSCRIPTIONS ({subscriptions.length})
+                </button>
+
+                <button
+                  onClick={() => setView('add')}
+                  className="w-full bg-white border-2 border-indigo-500 text-indigo-600 py-4 rounded-xl font-bold text-xl hover:bg-indigo-50 transition-colors flex items-center justify-center gap-3"
+                >
+                  <Plus size={28} />
+                  Add Subscription
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      if (view === 'add') {
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+            <div className="max-w-3xl mx-auto">
+              <button
+                onClick={() => setView('home')}
+                className="flex items-center gap-2 text-indigo-600 hover:text-indigo-800 mb-4 font-medium"
+              >
+                <ArrowLeft size={20} />
+                Back to Home
+              </button>
+
+              <div className="bg-white rounded-2xl shadow-xl p-8">
+                <h1 className="text-3xl font-bold text-gray-800 mb-6">Add Subscription</h1>
+
+                {previewSub ? (
+                  <div className="space-y-4">
+                    <div className="bg-green-50 border-2 border-green-200 rounded-xl p-4 mb-6">
+                      <p className="text-green-800 font-semibold">✓ Subscription extracted! Review the details below and make any corrections before saving.</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Name</label>
+                        <input
+                          type="text"
+                          value={previewSub.name || ''}
+                          onChange={(e) => updatePreviewForm('name', e.target.value)}
+                          className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Category</label>
+                        <input
+                          type="text"
+                          value={previewSub.category || ''}
+                          onChange={(e) => updatePreviewForm('category', e.target.value)}
+                          className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Amount</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={previewSub.amount || ''}
+                          onChange={(e) => updatePreviewForm('amount', e.target.value)}
+                          className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Currency</label>
+                        <input
+                          type="text"
+                          value={previewSub.currency || 'USD'}
+                          onChange={(e) => updatePreviewForm('currency', e.target.value)}
+                          className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Frequency</label>
+                        <select
+                          value={previewSub.frequency || ''}
+                          onChange={(e) => updatePreviewForm('frequency', e.target.value)}
+                          className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        >
+                          <option value="monthly">Monthly</option>
+                          <option value="yearly">Yearly</option>
+                          <option value="weekly">Weekly</option>
+                          <option value="unknown">Unknown</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Next Due Date</label>
+                        <input
+                          type="date"
+                          value={previewSub.nextDueDate || ''}
+                          onChange={(e) => updatePreviewForm('nextDueDate', e.target.value)}
+                          className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Card Last 4 Digits</label>
+                        <input
+                          type="text"
+                          maxLength="4"
+                          value={previewSub.cardLast4 || ''}
+                          onChange={(e) => updatePreviewForm('cardLast4', e.target.value)}
+                          placeholder="1234"
+                          className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-1">Unsubscribe Link</label>
+                        <input
+                          type="url"
+                          value={previewSub.unsubscribeLink || ''}
+                          onChange={(e) => updatePreviewForm('unsubscribeLink', e.target.value)}
+                          placeholder="https://..."
+                          className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex gap-4 mt-6">
+                      <button
+                        onClick={savePreview}
+                        className="flex-1 flex items-center justify-center gap-2 bg-green-600 text-white py-3 rounded-xl font-semibold hover:bg-green-700 transition-colors"
+                      >
+                        <Save size={20} />
+                        Save Subscription
+                      </button>
+                      <button
+                        onClick={cancelPreview}
+                        className="flex-1 flex items-center justify-center gap-2 bg-gray-300 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-400 transition-colors"
+                      >
+                        <X size={20} />
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex gap-4 mb-8">
+                      <button
+                        onClick={() => setInputMethod('email')}
+                        className={`flex-1 p-4 rounded-xl border-2 transition-all ${
+                          inputMethod === 'email'
+                            ? 'border-indigo-500 bg-indigo-50'
+                            : 'border-gray-200 hover:border-indigo-300'
+                        }`}
+                      >
+                        <FileText className="mx-auto mb-2 text-indigo-600" size={32} />
+                        <div className="font-semibold text-gray-800">Paste Email</div>
+                      </button>
+
+                      <button
+                        onClick={() => setInputMethod('statement')}
+                        className={`flex-1 p-4 rounded-xl border-2 transition-all ${
+                          inputMethod === 'statement'
+                            ? 'border-indigo-500 bg-indigo-50'
+                            : 'border-gray-200 hover:border-indigo-300'
+                        }`}
+                      >
+                        <Upload className="mx-auto mb-2 text-indigo-600" size={32} />
+                        <div className="font-semibold text-gray-800">Upload Statement</div>
+                      </button>
+                    </div>
+
+                    {inputMethod === 'email' ? (
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Paste subscription email text
+                        </label>
+                        <textarea
+                          value={emailText}
+                          onChange={(e) => setEmailText(e.target.value)}
+                          placeholder="Paste the entire email including payment details, dates, and any unsubscribe links..."
+                          className="w-full h-64 p-4 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:outline-none"
+                        />
+                        <button
+                          onClick={extractFromEmail}
+                          disabled={!emailText.trim() || isProcessing}
+                          className="mt-4 w-full bg-indigo-600 text-white py-3 rounded-xl font-semibold hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+                        >
+                          {isProcessing ? 'Processing...' : 'Extract Subscription'}
+                        </button>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Upload bank statement (CSV, TXT, or PDF)
+                        </label>
+                        <input
+                          type="file"
+                          accept=".csv,.txt,.pdf"
+                          onChange={handleFileUpload}
+                          disabled={isProcessing}
+                          id="file-upload"
+                          style={{ display: 'none' }}
+                        />
+                        <div 
+                          onClick={() => document.getElementById('file-upload').click()}
+                          className="border-2 border-dashed border-gray-300 rounded-xl p-12 text-center hover:border-indigo-400 transition-colors cursor-pointer"
+                        >
+                          <Upload className="mx-auto mb-4 text-gray-400" size={48} />
+                          <div className="inline-block text-indigo-600 font-semibold hover:text-indigo-800 px-6 py-3 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors">
+                            {isProcessing ? 'Processing...' : 'Choose file to upload'}
+                          </div>
+                          <p className="text-sm text-gray-500 mt-4">
+                            CSV, TXT, or PDF bank statements
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+          <div className="max-w-6xl mx-auto">
+            <button
+              onClick={() => setView('home')}
+              className="flex items-center gap-2 text-indigo-600 hover:text-indigo-800 mb-4 font-medium"
+            >
+              <ArrowLeft size={20} />
+              Back to Home
+            </button>
+
+            <div className="flex justify-between items-center mb-6">
+              <h1 className="text-4xl font-bold text-gray-800">My Subscriptions ({subscriptions.length})</h1>
+              <button
+                onClick={() => setView('add')}
+                className="flex items-center gap-2 bg-indigo-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-indigo-700 transition-colors shadow-lg"
+              >
+                <Plus size={20} />
+                Add Subscription
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+              <div className="bg-white rounded-2xl shadow-lg p-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <DollarSign className="text-green-600" size={28} />
+                  <h3 className="text-lg font-semibold text-gray-600">Monthly Total</h3>
+                </div>
+                <p className="text-4xl font-bold text-gray-800">${totals.monthly.toFixed(2)}</p>
+              </div>
+
+              <div className="bg-white rounded-2xl shadow-lg p-6">
+                <div className="flex items-center gap-3 mb-2">
+                  <Calendar className="text-blue-600" size={28} />
+                  <h3 className="text-lg font-semibold text-gray-600">Yearly Total</h3>
+                </div>
+                <p className="text-4xl font-bold text-gray-800">${totals.yearly.toFixed(2)}</p>
+              </div>
+            </div>
+
+            {subscriptions.length > 0 ? (
+              <>
+                <div className="mb-4 flex items-center justify-between">
+                  <div className="flex gap-2">
+                    <span className="text-sm font-semibold text-gray-600">Sort by:</span>
+                    <button
+                      onClick={() => setSortBy('amount')}
+                      className={`text-sm font-medium ${sortBy === 'amount' ? 'text-indigo-600' : 'text-gray-500 hover:text-indigo-600'}`}
+                    >
+                      Amount
+                    </button>
+                    <span className="text-gray-300">|</span>
+                    <button
+                      onClick={() => setSortBy('name')}
+                      className={`text-sm font-medium ${sortBy === 'name' ? 'text-indigo-600' : 'text-gray-500 hover:text-indigo-600'}`}
+                    >
+                      Name
+                    </button>
+                    <span className="text-gray-300">|</span>
+                    <button
+                      onClick={() => setSortBy('date')}
+                      className={`text-sm font-medium ${sortBy === 'date' ? 'text-indigo-600' : 'text-gray-500 hover:text-indigo-600'}`}
+                    >
+                      Due Date
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={expandAll}
+                      className="text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                    >
+                      Expand All
+                    </button>
+                    <span className="text-gray-300">|</span>
+                    <button
+                      onClick={collapseAll}
+                      className="text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                    >
+                      Collapse All
+                    </button>
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
+                  <div className="divide-y divide-gray-100">
+                    {sortedSubscriptions.map((sub) => {
+                      const isExpanded = expandedIds.includes(sub.id);
+                      const isEditing = editingId === sub.id;
+                      
+                      return (
+                        <div key={sub.id} className="transition-colors">
+                          {isEditing ? (
+                            <div className="p-6 space-y-4">
+                              <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-xl font-bold text-gray-800">Edit Subscription</h3>
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={saveEdit}
+                                    className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                                  >
+                                    <Save size={16} />
+                                    Save
+                                  </button>
+                                  <button
+                                    onClick={cancelEditing}
+                                    className="flex items-center gap-2 px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors"
+                                  >
+                                    <X size={16} />
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                  <label className="block text-sm font-semibold text-gray-700 mb-1">Name</label>
+                                  <input
+                                    type="text"
+                                    value={editForm.name || ''}
+                                    onChange={(e) => updateEditForm('name', e.target.value)}
+                                    className="w-full p-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className="block text-sm font-semibold text-gray-700 mb-1">Category</label>
+                                  <input
+                                    type="text"
+                                    value={editForm.category || ''}
+                                    onChange={(e) => updateEditForm('category', e.target.value)}
+                                    className="w-full p-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className="block text-sm font-semibold text-gray-700 mb-1">Amount</label>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={editForm.amount || ''}
+                                    onChange={(e) => updateEditForm('amount', e.target.value)}
+                                    className="w-full p-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className="block text-sm font-semibold text-gray-700 mb-1">Currency</label>
+                                  <input
+                                    type="text"
+                                    value={editForm.currency || 'USD'}
+                                    onChange={(e) => updateEditForm('currency', e.target.value)}
+                                    className="w-full p-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className="block text-sm font-semibold text-gray-700 mb-1">Frequency</label>
+                                  <select
+                                    value={editForm.frequency || ''}
+                                    onChange={(e) => updateEditForm('frequency', e.target.value)}
+                                    className="w-full p-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                                  >
+                                    <option value="monthly">Monthly</option>
+                                    <option value="yearly">Yearly</option>
+                                    <option value="weekly">Weekly</option>
+                                    <option value="unknown">Unknown</option>
+                                  </select>
+                                </div>
+
+                                <div>
+                                  <label className="block text-sm font-semibold text-gray-700 mb-1">Next Due Date</label>
+                                  <input
+                                    type="date"
+                                    value={editForm.nextDueDate || ''}
+                                    onChange={(e) => updateEditForm('nextDueDate', e.target.value)}
+                                    className="w-full p-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className="block text-sm font-semibold text-gray-700 mb-1">Card Last 4 Digits</label>
+                                  <input
+                                    type="text"
+                                    maxLength="4"
+                                    value={editForm.cardLast4 || ''}
+                                    onChange={(e) => updateEditForm('cardLast4', e.target.value)}
+                                    placeholder="1234"
+                                    className="w-full p-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className="block text-sm font-semibold text-gray-700 mb-1">Unsubscribe Link</label>
+                                  <input
+                                    type="url"
+                                    value={editForm.unsubscribeLink || ''}
+                                    onChange={(e) => updateEditForm('unsubscribeLink', e.target.value)}
+                                    placeholder="https://..."
+                                    className="w-full p-2 border-2 border-gray-200 rounded-lg focus:border-indigo-500 focus:outline-none"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <div>
+                              <div 
+                                className="p-4 cursor-pointer hover:bg-gray-50 flex items-center justify-between"
+                                onClick={() => toggleExpand(sub.id)}
+                              >
+                                <div className="flex items-center gap-4 flex-1">
+                                  <button className="text-gray-400 hover:text-gray-600">
+                                    {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+                                  </button>
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-3">
+                                      <h3 className="text-lg font-bold text-gray-800">{sub.name}</h3>
+                                      <span className="px-2 py-1 bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-full">
+                                        {sub.category}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-6 mt-1 text-sm text-gray-600">
+                                      <span className="font-semibold text-gray-800">
+                                        {sub.currency} ${parseFloat(sub.amount).toFixed(2)}/{sub.frequency === 'yearly' ? 'yr' : sub.frequency === 'weekly' ? 'wk' : 'mo'}
+                                      </span>
+                                      {sub.cardLast4 && (
+                                        <span className="text-gray-500">•••• {sub.cardLast4}</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                                  <button
+                                    onClick={() => startEditing(sub)}
+                                    className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                                    title="Edit subscription"
+                                  >
+                                    <Edit2 size={18} />
+                                  </button>
+                                  <button
+                                    onClick={() => deleteSubscription(sub.id)}
+                                    className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                    title="Delete subscription"
+                                  >
+                                    <Trash2 size={18} />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {isExpanded && (
+                                <div className="px-4 pb-4 pl-16 space-y-3">
+                                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                    <div>
+                                      <p className="text-xs text-gray-500 font-semibold mb-1">Frequency</p>
+                                      <p className="text-sm text-gray-700 capitalize">{sub.frequency}</p>
+                                    </div>
+                                    
+                                    <div>
+                                      <p className="text-xs text-gray-500 font-semibold mb-1">Next Due</p>
+                                      <p className="text-sm text-gray-700">
+                                        {sub.nextDueDate ? new Date(sub.nextDueDate).toLocaleDateString() : 'Unknown'}
+                                      </p>
+                                    </div>
+                                    
+                                    <div>
+                                      <p className="text-xs text-gray-500 font-semibold mb-1">Monthly Cost</p>
+                                      <p className="text-sm font-semibold text-gray-700">
+                                        ${(() => {
+                                          const amount = parseFloat(sub.amount) || 0;
+                                          if (sub.frequency === 'monthly') return amount.toFixed(2);
+                                          if (sub.frequency === 'yearly') return (amount / 12).toFixed(2);
+                                          if (sub.frequency === 'weekly') return (amount * 4.33).toFixed(2);
+                                          return amount.toFixed(2);
+                                        })()}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {sub.unsubscribeLink && (
+                                    <a
+                                      href={sub.unsubscribeLink}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-2 text-sm text-indigo-600 hover:text-indigo-800 font-medium"
+                                    >
+                                      <ExternalLink size={16} />
+                                      Unsubscribe or Manage
+                                    </a>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="bg-white rounded-2xl shadow-xl p-12 text-center">
+                <List className="mx-auto mb-4 text-gray-300" size={64} />
+                <h3 className="text-xl font-semibold text-gray-600 mb-2">No subscriptions yet</h3>
+                <p className="text-gray-500 mb-6">Add your first subscription to start tracking</p>
+                <button
+                  onClick={() => setView('add')}
+                  className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-indigo-700 transition-colors"
+                >
+                  Add Subscription
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<SubscriptionTracker />);
+  </script>
+</body>
+</html>
