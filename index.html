@@ -184,6 +184,7 @@
         setIsProcessing(true);
         
         try {
+          console.log('Calling Netlify function...');
           const response = await fetch("/.netlify/functions/extract-subscription", {
             method: "POST",
             headers: {
@@ -194,12 +195,48 @@
             })
           });
 
+          console.log('Response status:', response.status);
+          
+          if (!response.ok) {
+            let errorData;
+            try {
+              errorData = await response.json();
+            } catch (e) {
+              errorData = { error: `HTTP ${response.status}: ${response.statusText}` };
+            }
+            console.error('Response error:', errorData);
+            throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+          }
+
           const data = await response.json();
+          console.log('Response data:', data);
+
+          // Handle error response from Netlify function
+          if (data.error) {
+            console.error('Function returned error:', data.error);
+            throw new Error(data.error);
+          }
+
+          // Check if we have the expected structure
+          if (!data.content || !Array.isArray(data.content) || !data.content[0] || !data.content[0].text) {
+            console.error('Unexpected response structure:', data);
+            console.error('Full response:', JSON.stringify(data, null, 2));
+            throw new Error(`Unexpected response format from the server. Response: ${JSON.stringify(data).substring(0, 200)}`);
+          }
+          
+          // Extract the text from Anthropic's response structure
           let responseText = data.content[0].text.trim();
+          console.log('Extracted text:', responseText);
           
           responseText = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
           
-          const extractedData = JSON.parse(responseText);
+          let extractedData;
+          try {
+            extractedData = JSON.parse(responseText);
+          } catch (parseError) {
+            console.error('JSON parse error:', parseError, 'Text was:', responseText);
+            throw new Error('Failed to parse response as JSON. The AI might have returned invalid data.');
+          }
           
           if (extractedData && extractedData.name) {
             const newSubscription = {
@@ -210,10 +247,13 @@
             
             setPreviewSub(newSubscription);
             setEmailText('');
+          } else {
+            console.error('Missing name in extracted data:', extractedData);
+            throw new Error('Could not extract subscription information from the email text.');
           }
         } catch (error) {
           console.error('Error extracting subscription:', error);
-          alert('Failed to extract subscription information. Please check the email text and try again.');
+          alert(`Failed to extract subscription information: ${error.message}\n\nCheck the browser console (F12) for more details.`);
         } finally {
           setIsProcessing(false);
         }
@@ -226,7 +266,7 @@
         setIsProcessing(true);
 
         try {
-          let text;
+          let fileData;
           
           if (file.type === 'application/pdf') {
             const base64Data = await new Promise((resolve, reject) => {
@@ -239,28 +279,22 @@
               reader.readAsDataURL(file);
             });
 
-            const response = await fetch("/.netlify/functions/extract-subscription", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                fileData: {
-                  messages: [
+            fileData = {
+              messages: [
+                {
+                  role: "user",
+                  content: [
                     {
-                      role: "user",
-                      content: [
-                        {
-                          type: "document",
-                          source: {
-                            type: "base64",
-                            media_type: "application/pdf",
-                            data: base64Data,
-                          },
-                        },
-                        {
-                          type: "text",
-                          text: `Analyze this bank statement PDF and identify ALL recurring subscription payments. Return ONLY a valid JSON array with no other text or markdown formatting.
+                      type: "document",
+                      source: {
+                        type: "base64",
+                        media_type: "application/pdf",
+                        data: base64Data,
+                      },
+                    },
+                    {
+                      type: "text",
+                      text: `Analyze this bank statement PDF and identify ALL recurring subscription payments. Return ONLY a valid JSON array with no other text or markdown formatting.
 
 Return this exact structure as an array:
 [
@@ -277,51 +311,19 @@ Return this exact structure as an array:
 ]
 
 Look for recurring charges with the same merchant name and similar amounts. If no subscriptions found, return an empty array []. DO NOT include any text outside the JSON array.`
-                        }
-                      ]
                     }
                   ]
                 }
-              })
-            });
-
-            const data = await response.json();
-            let responseText = data.content[0].text.trim();
-            
-            responseText = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-            
-            const extractedSubs = JSON.parse(responseText);
-            
-            if (Array.isArray(extractedSubs) && extractedSubs.length > 0) {
-              const newSubs = extractedSubs.map(sub => ({
-                ...sub,
-                id: Date.now() + Math.random(),
-                dateAdded: new Date().toISOString()
-              }));
-              
-              if (newSubs.length === 1) {
-                setPreviewSub(newSubs[0]);
-              } else {
-                setSubscriptions([...subscriptions, ...newSubs]);
-                setView('home');
-              }
-            } else {
-              alert('No recurring subscriptions found in the bank statement.');
-            }
+              ]
+            };
           } else {
-            text = await file.text();
+            const text = await file.text();
             
-            const response = await fetch("/.netlify/functions/extract-subscription", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-              },
-              body: JSON.stringify({
-                fileData: {
-                  messages: [
-                    {
-                      role: "user",
-                      content: `Analyze this bank statement and identify ALL recurring subscription payments. Return ONLY a valid JSON array with no other text or markdown formatting.
+            fileData = {
+              messages: [
+                {
+                  role: "user",
+                  content: `Analyze this bank statement and identify ALL recurring subscription payments. Return ONLY a valid JSON array with no other text or markdown formatting.
 
 Bank statement data:
 ${text}
@@ -341,35 +343,54 @@ Return this exact structure as an array:
 ]
 
 Look for recurring charges with the same merchant name and similar amounts. If no subscriptions found, return an empty array []. DO NOT include any text outside the JSON array.`
-                    }
-                  ]
                 }
-              })
-            });
+              ]
+            };
+          }
 
-            const data = await response.json();
-            let responseText = data.content[0].text.trim();
+          const response = await fetch("/.netlify/functions/extract-subscription", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              fileData: fileData
+            })
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+          }
+
+          const data = await response.json();
+          
+          // Handle error response from Netlify function
+          if (data.error) {
+            throw new Error(data.error);
+          }
+          
+          let responseText = data.content[0].text.trim();
+          
+          responseText = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+          
+          const extractedSubs = JSON.parse(responseText);
+          
+          if (Array.isArray(extractedSubs) && extractedSubs.length > 0) {
+            const newSubs = extractedSubs.map(sub => ({
+              ...sub,
+              id: Date.now() + Math.random(),
+              dateAdded: new Date().toISOString()
+            }));
             
-            responseText = responseText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-            
-            const extractedSubs = JSON.parse(responseText);
-            
-            if (Array.isArray(extractedSubs) && extractedSubs.length > 0) {
-              const newSubs = extractedSubs.map(sub => ({
-                ...sub,
-                id: Date.now() + Math.random(),
-                dateAdded: new Date().toISOString()
-              }));
-              
-              if (newSubs.length === 1) {
-                setPreviewSub(newSubs[0]);
-              } else {
-                setSubscriptions([...subscriptions, ...newSubs]);
-                setView('home');
-              }
+            if (newSubs.length === 1) {
+              setPreviewSub(newSubs[0]);
             } else {
-              alert('No recurring subscriptions found in the bank statement.');
+              setSubscriptions([...subscriptions, ...newSubs]);
+              setView('home');
             }
+          } else {
+            alert('No recurring subscriptions found in the bank statement.');
           }
         } catch (error) {
           console.error('Error processing bank statement:', error);
@@ -431,6 +452,49 @@ Look for recurring charges with the same merchant name and similar amounts. If n
 
       const collapseAll = () => {
         setExpandedIds([]);
+      };
+
+      const exportData = () => {
+        const dataStr = JSON.stringify(subscriptions, null, 2);
+        const dataBlob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(dataBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `subscriptions-backup-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        alert('Subscription data exported successfully!');
+      };
+
+      const importData = () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json';
+        input.onchange = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            try {
+              const imported = JSON.parse(event.target.result);
+              if (Array.isArray(imported)) {
+                if (confirm(`Import ${imported.length} subscription(s)? This will replace your current data.`)) {
+                  setSubscriptions(imported);
+                  alert('Data imported successfully!');
+                }
+              } else {
+                alert('Invalid file format. Please import a valid JSON file.');
+              }
+            } catch (error) {
+              alert('Error reading file. Please ensure it is a valid JSON file.');
+            }
+          };
+          reader.readAsText(file);
+        };
+        input.click();
       };
 
       const sortedSubscriptions = [...subscriptions].sort((a, b) => {
@@ -506,6 +570,21 @@ Look for recurring charges with the same merchant name and similar amounts. If n
                   <Plus size={28} />
                   Add Subscription
                 </button>
+
+                <div className="flex gap-3 mt-4">
+                  <button
+                    onClick={exportData}
+                    className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-200 transition-colors text-sm"
+                  >
+                    Export Data
+                  </button>
+                  <button
+                    onClick={importData}
+                    className="flex-1 bg-gray-100 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-200 transition-colors text-sm"
+                  >
+                    Import Data
+                  </button>
+                </div>
               </div>
             </div>
           </div>
